@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>开锁转盘</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#faf9f5">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#faf9f5;--card:#ffffff;--text:#1f1e1d;--text2:#6b6a66;--border:rgba(0,0,0,.12);--neutral:#efeee9;--ok-bg:#eaf3de;--ok-tx:#27500a;--warn-bg:#faeeda;--warn-tx:#633806}
+@media (prefers-color-scheme:dark){:root{--bg:#1f1e1d;--card:#2a2928;--text:#f2f1ec;--text2:#a8a6a0;--border:rgba(255,255,255,.18);--neutral:#2e2d2b;--ok-bg:#27500a;--ok-tx:#eaf3de;--warn-bg:#633806;--warn-tx:#faeeda}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif;line-height:1.5}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{max-width:420px;margin:0 auto;padding:20px 16px 32px;display:flex;flex-direction:column;align-items:center;gap:14px}
+h1{font-size:20px;font-weight:500;margin:0}
+#stage{font-size:14px;color:var(--text2)}
+canvas{width:300px;height:300px;max-width:100%}
+.row{display:flex;align-items:center;gap:12px;width:100%}
+.row label{font-size:14px;color:var(--text2);white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--text)}
+#kout{font-size:14px;font-weight:500;min-width:40px;text-align:right}
+button{width:100%;height:46px;font-size:16px;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-family:inherit}
+button:active{transform:scale(.98)}
+button.locked{opacity:.55;cursor:not-allowed;font-variant-numeric:tabular-nums}
+#res{width:100%;border-radius:8px;padding:12px 16px;background:var(--neutral);font-size:14px;color:var(--text2);text-align:center}
+</style>
+<main>
+  <h1>开锁转盘</h1>
+  <div id="stage">第一轮：今天能开锁吗</div>
+  <canvas id="w"></canvas>
+  <div class="row" id="krow">
+    <label for="k">开锁概率</label>
+    <input type="range" id="k" min="1" max="11" step="1" value="3">
+    <span id="kout">25%</span>
+  </div>
+  <button id="go">转第一轮</button>
+  <div id="res">还没转，点上面的按钮开始</div>
+</main>
+<script>
+const cv=document.getElementById('w'),ctx=cv.getContext('2d');
+const S=300,dpr=window.devicePixelRatio||1;
+cv.width=S*dpr;cv.height=S*dpr;ctx.scale(dpr,dpr);
+const CX=150,CY=160,R=136,TAU=Math.PI*2;
+const DUR=[['3小时',3],['6小时',6],['12小时',12],['1天',24],['1天',24],['2天',48],['2天',48],['3天',72],['3天',72],['4天',96],['5天',120],['7天',168]];
+const KEY='lockwheel.v1';
+let stage=0,rot=0,spinning=false,segs=[],timer=null;
+const $=id=>document.getElementById(id);
+function load(){try{return JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){return null;}}
+function save(o){try{if(o)localStorage.setItem(KEY,JSON.stringify(o));else localStorage.removeItem(KEY);}catch(e){}}
+function cssv(n,f){const v=getComputedStyle(document.documentElement).getPropertyValue(n).trim();return v||f;}
+function rnd(){return crypto.getRandomValues(new Uint32Array(1))[0]/4294967296;}
+function buildWheel1(){
+  const k=+$('k').value,n=12,open=new Set();
+  for(let i=0;i<k;i++)open.add(Math.floor(i*n/k));
+  segs=[];
+  for(let i=0;i<n;i++){
+    segs.push(open.has(i)?{t:'开锁',open:true,f:'#9FE1CB',c:'#085041'}:{t:'继续锁',open:false,f:'#F5C4B3',c:'#712B13'});
+  }
+}
+function buildWheel2(){
+  segs=DUR.map((d,i)=>i%2===0?{t:d[0],h:d[1],f:'#CECBF6',c:'#3C3489'}:{t:d[0],h:d[1],f:'#D1D1D1',c:'#2C2C2C'});
+}
+function draw(){
+  ctx.clearRect(0,0,S,S);
+  ctx.globalAlpha=stage===3?0.35:1;
+  const n=segs.length,seg=TAU/n,line=cssv('--card','#ffffff'),txt=cssv('--text','#222');
+  ctx.save();ctx.translate(CX,CY);ctx.rotate(rot);
+  for(let i=0;i<n;i++){
+    const a0=-Math.PI/2+i*seg,a1=a0+seg;
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,R,a0,a1);ctx.closePath();
+    ctx.fillStyle=segs[i].f;ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle=line;ctx.stroke();
+    ctx.save();ctx.rotate(a0+seg/2);
+    ctx.fillStyle=segs[i].c;ctx.font='500 14px sans-serif';ctx.textAlign='right';ctx.textBaseline='middle';
+    ctx.fillText(segs[i].t,R-14,0);ctx.restore();
+  }
+  ctx.beginPath();ctx.arc(0,0,22,0,TAU);ctx.fillStyle=line;ctx.fill();
+  ctx.lineWidth=1;ctx.strokeStyle=cssv('--border','#bbb');ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle=txt;ctx.beginPath();ctx.moveTo(138,2);ctx.lineTo(162,2);ctx.lineTo(150,40);ctx.closePath();ctx.fill();
+  ctx.globalAlpha=1;
+}
+function setRes(html,bg,col){const r=$('res');r.innerHTML=html;r.style.background=bg;r.style.color=col;}
+function fmt(d){const p=x=>String(x).padStart(2,'0');return (d.getMonth()+1)+'月'+d.getDate()+'日 '+p(d.getHours())+':'+p(d.getMinutes());}
+function cd(ms){
+  const s=Math.max(0,Math.ceil(ms/1000)),d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60;
+  return (d?d+'天 ':'')+((h||d)?h+'小时 ':'')+m+'分 '+x+'秒';
+}
+function spin(done){
+  spinning=true;
+  const n=segs.length,seg=TAU/n,r=Math.floor(rnd()*n);
+  const off=(r+0.12+0.76*rnd())*seg;
+  const start=rot;
+  const delta=((((-off-start)%TAU)+TAU)%TAU)+TAU*(5+Math.floor(rnd()*2));
+  const t0=performance.now(),D=4500;
+  function step(now){
+    const t=Math.min(1,(now-t0)/D),e=1-Math.pow(1-t,4);
+    rot=start+delta*e;draw();
+    if(t<1)requestAnimationFrame(step);else{spinning=false;done(r);}
+  }
+  requestAnimationFrame(step);
+}
+function showStage1(){
+  stage=1;rot=0;buildWheel2();draw();
+  $('stage').textContent='第二轮：还要锁多久';
+  $('krow').style.display='none';
+  $('go').textContent='转第二轮：还要锁多久';
+  setRes('<span style="font-size:20px;font-weight:500;">今天不能开锁</span>','var(--warn-bg)','var(--warn-tx)');
+}
+function showLocked(st){
+  stage=3;buildWheel2();draw();
+  clearInterval(timer);
+  const btn=$('go');
+  $('stage').textContent='锁定中';
+  $('krow').style.display='none';
+  btn.classList.add('locked');
+  setRes('<div style="font-size:20px;font-weight:500;color:var(--text);">还要继续上锁 '+st.label+'</div><div style="margin-top:4px;">到 '+fmt(new Date(st.end))+' 之前不能再转</div>','var(--neutral)','var(--text2)');
+  function tick(){
+    const left=st.end-Date.now();
+    if(left<=0){clearInterval(timer);save(null);reset();return;}
+    btn.textContent='还需等待 '+cd(left);
+  }
+  tick();
+  timer=setInterval(tick,1000);
+}
+function reset(){
+  clearInterval(timer);
+  $('go').classList.remove('locked');
+  const st=load();
+  const cap=Date.now()+7*86400000;
+  if(st&&st.end&&st.end>cap){st.end=cap;st.label='7天';save(st);}
+  if(st&&st.end&&st.end>Date.now()){rot=0;showLocked(st);return;}
+  if(st&&st.pending){showStage1();return;}
+  save(null);
+  stage=0;rot=0;buildWheel1();draw();
+  $('stage').textContent='第一轮：今天能开锁吗';
+  $('go').textContent='转第一轮';
+  $('krow').style.display='flex';
+  setRes('还没转，点上面的按钮开始','var(--neutral)','var(--text2)');
+}
+$('k').addEventListener('input',function(){
+  $('kout').textContent=Math.round(this.value/12*100)+'%';
+  if(stage===0&&!spinning){buildWheel1();draw();}
+});
+$('go').addEventListener('click',function(){
+  if(spinning||stage===3)return;
+  const btn=this;
+  if(stage===0){
+    setRes('转动中…','var(--neutral)','var(--text2)');
+    spin(function(r){
+      if(segs[r].open){
+        stage=2;btn.textContent='重新开始';
+        $('stage').textContent='结果';
+        setRes('<span style="font-size:20px;font-weight:500;">今天可以开锁</span>','var(--ok-bg)','var(--ok-tx)');
+      }else{
+        save({pending:true});
+        showStage1();
+      }
+    });
+  }else if(stage===1){
+    setRes('转动中…','var(--neutral)','var(--text2)');
+    spin(function(r){
+      const s=segs[r],st={end:Date.now()+s.h*3600000,label:s.t};
+      save(st);
+      showLocked(st);
+    });
+  }else{
+    reset();
+  }
+});
+reset();
+if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js").catch(function(){});}
+</script>
+</body>
+</html>

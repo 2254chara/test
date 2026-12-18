@@ -1,9 +1,32 @@
 {
-  "name": "贞操锁管家",
-  "short_name": "锁管家",
+  "name": "开锁转盘",
+  "short_name": "开锁转盘",
+  "description": "两轮转盘：决定今天能否开锁，以及还要继续上锁多久",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#11101a",
-  "theme_color": "#171326",
-  "lang": "zh-CN"
+  "orientation": "portrait",
+  "background_color": "#faf9f5",
+  "theme_color": "#faf9f5",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }
