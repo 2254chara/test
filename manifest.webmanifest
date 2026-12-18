@@ -1,0 +1,9 @@
+{
+  "name": "贞操锁管家",
+  "short_name": "锁管家",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#11101a",
+  "theme_color": "#171326",
+  "lang": "zh-CN"
+}
